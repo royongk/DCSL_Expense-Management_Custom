@@ -2788,7 +2788,7 @@
                     Width: =50
                     X: =16
                     Y: =(Parent.TemplateHeight / 2) - (Self.Height / 2)
-                    ZIndex: =6
+                    ZIndex: =2
 
                 scr17_lbl_LineNumber_4 As label:
                     BorderColor: =RGBA(0, 0, 0, 1)
@@ -2809,14 +2809,14 @@
                     Wrap: =false
                     X: =71
                     Y: =40
-                    ZIndex: =7
+                    ZIndex: =3
 
                 scr17_shp_Seprator_4 As rectangle:
                     Fill: =RGBA(225, 225, 225, 1)
                     Height: =1
                     Width: =Parent.TemplateWidth
                     Y: =Parent.TemplateHeight - 1
-                    ZIndex: =8
+                    ZIndex: =4
 
                 scr17_lbl_Amount_4 As label:
                     Align: =Align.Right
@@ -2873,9 +2873,9 @@
                     VerticalAlign: =VerticalAlign.Top
                     Width: =250
                     Wrap: =false
-                    X: =Parent.Width - scr17_lbl_Amount_4.Width - 15
+                    X: =Parent.Width - scr17_lbl_Amount_4.Width - 15- If(scr17_ico_DeleteLine.Visible, scr17_ico_DeleteLine.Width + 10, 0)
                     Y: =scr17_lbl_LineNumber_4.Y
-                    ZIndex: =9
+                    ZIndex: =5
 
                 scr17_lbl_Date_4 As label:
                     Align: =Align.Right
@@ -2900,7 +2900,7 @@
                     Wrap: =false
                     X: =scr17_lbl_Amount_4.X + scr17_lbl_Amount_4.Width - Self.Width
                     Y: =86
-                    ZIndex: =10
+                    ZIndex: =6
 
                 scr17_lbl_ProjectName_4 As label:
                     BorderColor: =RGBA(0, 0, 0, 1)
@@ -2922,7 +2922,7 @@
                     Wrap: =false
                     X: =scr17_lbl_LineNumber_4.X
                     Y: =scr17_lbl_LineNumber_4.Y + scr17_lbl_LineNumber_4.Height + 4
-                    ZIndex: =11
+                    ZIndex: =7
 
                 scr17_lbl_Warning_4 As label:
                     BorderColor: =RGBA(0, 0, 0, 1)
@@ -2953,7 +2953,47 @@
                     Wrap: =false
                     X: =scr17_lbl_LineNumber_4.X
                     Y: =scr17_lbl_LineNumber_4.Y + scr17_lbl_LineNumber_4.Height + 4
-                    ZIndex: =12
+                    ZIndex: =8
+
+                scr17_ico_DeleteLine As icon:
+                    AccessibleLabel: ="Delete expense line"
+                    BorderColor: =RGBA(0, 18, 107, 1)
+                    Color: |-
+                        =If(
+                            varSelectedReport.'Document Status' = 'Document Status (mserp)'.Rejected &&
+                            CountRows(colAttachedExpensesForReport) <= 1,
+                            RGBA(186, 186, 186, 1),
+                            RGBA(195, 39, 39, 1)
+                        )
+                    DisabledBorderColor: =RGBA(166, 166, 166, 1)
+                    DisabledColor: =RGBA(244, 244, 244, 1)
+                    DisplayMode: =If(locDeletingLine, DisplayMode.Disabled, DisplayMode.Edit)
+                    Height: =40
+                    HoverColor: =ColorFade(Self.Color, -20%)
+                    Icon: =Icon.Trash
+                    OnSelect: |-
+                        =If(
+                            varSelectedReport.'Document Status' = 'Document Status (mserp)'.Rejected &&
+                            CountRows(colAttachedExpensesForReport) <= 1,
+                            Notify(
+                                "The last expense line cannot be deleted. To cancel the whole report, withdraw it and delete the report from the Draft list.",
+                                NotificationType.Warning, gblParams.notificationTime
+                            ),
+                            UpdateContext({
+                                locDeleteTransNo: ThisItem.'Expense transaction number (mserp_exptransnumber)',
+                                locDeleteLineInfo:
+                                    Text(DateTimeValue(ThisItem.'Transaction date'), "yyyy-mm-dd") & " / " &
+                                    Text(ThisItem.'Transaction amount', "[$-ko-KR]#,##0"),
+                                locShowDeleteLineDialog: true
+                            })
+                        )
+                    TabIndex: =0
+                    Tooltip: =If(CountRows(colAttachedExpensesForReport) <= 1, "The last expense line cannot be deleted", "Delete line")
+                    Visible: =varSelectedReport.'Document Status' = 'Document Status (mserp)'.Draft && !varIsCreateReport
+                    Width: =40
+                    X: =Parent.TemplateWidth - Self.Width - 15
+                    Y: =(Parent.TemplateHeight - Self.Height) / 2
+                    ZIndex: =9
 
     scr17_hdr_TopHeader_1 As hdr02_Header:
         Fill: =scr17_hdr_TopHeader_1.paramFill

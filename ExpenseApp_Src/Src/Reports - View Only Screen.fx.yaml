@@ -1759,6 +1759,7 @@
                     AccessibleLabel: ="Delete expense line"
                     Color: |-
                         =If(
+                            varSelectedReport.'Document Status' = 'Document Status (mserp)'.Rejected &&
                             CountRows(colAttachedExpensesForReport) <= 1,
                             RGBA(186, 186, 186, 1),
                             RGBA(195, 39, 39, 1)
@@ -1769,11 +1770,11 @@
                     Icon: =Icon.Trash
                     OnSelect: |-
                         =If(
+                            varSelectedReport.'Document Status' = 'Document Status (mserp)'.Rejected &&
                             CountRows(colAttachedExpensesForReport) <= 1,
                             Notify(
                                 "The last expense line cannot be deleted. To cancel the whole report, withdraw it and delete the report from the Draft list.",
-                                NotificationType.Warning,
-                                gblParams.notificationTime
+                                NotificationType.Warning, gblParams.notificationTime
                             ),
                             UpdateContext({
                                 locDeleteTransNo: ThisItem.'Expense transaction number (mserp_exptransnumber)',
@@ -1854,12 +1855,16 @@
             
             // 3. 검증 후 삭제
             If(
-                varSelectedReport.'Document Status' <> 'Document Status (mserp)'.Rejected,
-                Notify("This report is no longer in Rejected status. Lines can only be deleted from a rejected report.", NotificationType.Warning, gblParams.notificationTime),
+                // 3-1. 상태 재검증: Draft 또는 Rejected만 허용 (Submitted 등은 계속 차단)
+                !(varSelectedReport.'Document Status' = 'Document Status (mserp)'.Draft ||
+                  varSelectedReport.'Document Status' = 'Document Status (mserp)'.Rejected),
+                Notify("This report can no longer be edited. Lines can only be deleted from a Draft or Rejected report.", NotificationType.Warning, gblParams.notificationTime),
             
                 IsBlank(locTargetLine),
                 Notify("This expense line could not be found. It may have already been deleted.", NotificationType.Warning, gblParams.notificationTime),
             
+                // 3-3. 마지막 1건 보호: Rejected에만 적용
+                varSelectedReport.'Document Status' = 'Document Status (mserp)'.Rejected &&
                 CountRows(colAttachedExpensesForReport) <= 1,
                 Notify("The last expense line cannot be deleted. To cancel the whole report, withdraw it and delete the report from the Draft list.", NotificationType.Warning, gblParams.notificationTime),
             

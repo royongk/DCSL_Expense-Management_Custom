@@ -335,6 +335,7 @@
             AccessibleLabel: ="Delete expense line"
             Color: |-
                 =If(
+                    varSelectedReport.'Document Status' = 'Document Status (mserp)'.Rejected &&
                     CountRows(colAttachedExpensesForReport) <= 1,
                     RGBA(186, 186, 186, 1),
                     RGBA(195, 39, 39, 1)
@@ -345,11 +346,11 @@
             Icon: =Icon.Trash
             OnSelect: |-
                 =If(
+                    varSelectedReport.'Document Status' = 'Document Status (mserp)'.Rejected &&
                     CountRows(colAttachedExpensesForReport) <= 1,
                     Notify(
                         "The last expense line cannot be deleted. To cancel the whole report, withdraw it and delete the report from the Draft list.",
-                        NotificationType.Warning,
-                        gblParams.notificationTime
+                        NotificationType.Warning, gblParams.notificationTime
                     ),
                     UpdateContext({
                         locDeleteTransNo: ThisItem.'Expense transaction number (mserp_exptransnumber)',
