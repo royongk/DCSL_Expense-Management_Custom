@@ -249,7 +249,9 @@ Screens:
                   BorderColor: =RGBA(0, 18, 107, 1)
                   Color: |-
                     =If(
-                        varSelectedReport.'Document Status' = 'Document Status (mserp)'.Rejected &&
+                        // 반려 상태 (2026.03 확정 상태표: Finance Rejected 또는 Budget holder Rejected)
+                        (varSelectedReport.'Document Status' = 'Document Status (mserp)'.Rejected && varSelectedReport.'Document status' = 'Document status (mserp)'.Draft) ||
+                        (varSelectedReport.'Document Status' = 'Document Status (mserp)'.Approved && varSelectedReport.'Document status' = 'Document status (mserp)'.Rejected) &&
                         CountRows(colAttachedExpensesForReport) <= 1,
                         RGBA(186, 186, 186, 1),
                         RGBA(195, 39, 39, 1)
@@ -260,7 +262,9 @@ Screens:
                   Icon: =Icon.Trash
                   OnSelect: |-
                     =If(
-                        varSelectedReport.'Document Status' = 'Document Status (mserp)'.Rejected &&
+                        // 반려 상태 (2026.03 확정 상태표: Finance Rejected 또는 Budget holder Rejected)
+                        (varSelectedReport.'Document Status' = 'Document Status (mserp)'.Rejected && varSelectedReport.'Document status' = 'Document status (mserp)'.Draft) ||
+                        (varSelectedReport.'Document Status' = 'Document Status (mserp)'.Approved && varSelectedReport.'Document status' = 'Document status (mserp)'.Rejected) &&
                         CountRows(colAttachedExpensesForReport) <= 1,
                         Notify(
                             "The last expense line cannot be deleted. To cancel the whole report, withdraw it and delete the report from the Draft list.",
@@ -275,10 +279,19 @@ Screens:
                         })
                     )
                   TabIndex: =0
-                  Tooltip: =If(CountRows(colAttachedExpensesForReport) <= 1, "The last expense line cannot be deleted", "Delete line")
+                  Tooltip: |-
+                    =If(
+                        // 반려 상태 (2026.03 확정 상태표: Finance Rejected 또는 Budget holder Rejected)
+                        (varSelectedReport.'Document Status' = 'Document Status (mserp)'.Rejected && varSelectedReport.'Document status' = 'Document status (mserp)'.Draft) ||
+                        (varSelectedReport.'Document Status' = 'Document Status (mserp)'.Approved && varSelectedReport.'Document status' = 'Document status (mserp)'.Rejected) && 
+                        CountRows(colAttachedExpensesForReport) <= 1, 
+                        "The last expense line cannot be deleted", "Delete line"
+                    )
                   Visible: |-
                     =varSelectedReport.'Document Status' = 'Document Status (mserp)'.Draft ||
-                    varSelectedReport.'Document Status' = 'Document Status (mserp)'.Rejected
+                    // 반려 상태 (2026.03 확정 상태표: Finance Rejected 또는 Budget holder Rejected)
+                    (varSelectedReport.'Document Status' = 'Document Status (mserp)'.Rejected && varSelectedReport.'Document status' = 'Document status (mserp)'.Draft) ||
+                    (varSelectedReport.'Document Status' = 'Document Status (mserp)'.Approved && varSelectedReport.'Document status' = 'Document status (mserp)'.Rejected)
                   Width: =40
                   X: =Parent.TemplateWidth - Self.Width - 15
                   Y: =(Parent.TemplateHeight - Self.Height) / 2
@@ -411,13 +424,22 @@ Screens:
 
               // 3. 검증 후 삭제
               If(
-                  varSelectedReport.'Document Status' <> 'Document Status (mserp)'.Rejected,
-                  Notify("This report is no longer in Rejected status. Lines can only be deleted from a rejected report.", NotificationType.Warning, gblParams.notificationTime),
+                  // 3-1. 상태 재검증: Draft 또는 반려 상태만 허용
+                  !(
+                      varSelectedReport.'Document Status' = 'Document Status (mserp)'.Draft ||
+                      (varSelectedReport.'Document Status' = 'Document Status (mserp)'.Rejected && varSelectedReport.'Document status' = 'Document status (mserp)'.Draft) ||
+                      (varSelectedReport.'Document Status' = 'Document Status (mserp)'.Approved && varSelectedReport.'Document status' = 'Document status (mserp)'.Rejected)
+                  ),
+                  Notify("This report can no longer be edited. Lines can only be deleted from a Draft or Rejected report.", NotificationType.Warning, gblParams.notificationTime),
 
                   IsBlank(locTargetLine),
                   Notify("This expense line could not be found. It may have already been deleted.", NotificationType.Warning, gblParams.notificationTime),
 
-                  CountRows(colAttachedExpensesForReport) <= 1,
+                  // 3-3. 마지막 1건 보호: 반려 상태에만 적용
+                  (
+                      (varSelectedReport.'Document Status' = 'Document Status (mserp)'.Rejected && varSelectedReport.'Document status' = 'Document status (mserp)'.Draft) ||
+                      (varSelectedReport.'Document Status' = 'Document Status (mserp)'.Approved && varSelectedReport.'Document status' = 'Document status (mserp)'.Rejected)
+                  ) && CountRows(colAttachedExpensesForReport) <= 1,
                   Notify("The last expense line cannot be deleted. To cancel the whole report, withdraw it and delete the report from the Draft list.", NotificationType.Warning, gblParams.notificationTime),
 
                   IfError(

@@ -904,7 +904,7 @@
       "MetaDataIDKey": "",
       "Name": "CashAdvance_Amounts_gp",
       "OptimizeForDevices": "Off",
-      "ParentIndex": 4,
+      "ParentIndex": 2,
       "PersistMetaDataIDKey": false,
       "Properties": [
         {
@@ -1185,7 +1185,7 @@
       "MetaDataIDKey": "",
       "Name": "CashAdvance_Container_gp",
       "OptimizeForDevices": "Off",
-      "ParentIndex": 3,
+      "ParentIndex": 1,
       "PersistMetaDataIDKey": false,
       "Properties": [
         {
@@ -5167,7 +5167,7 @@
       "MetaDataIDKey": "",
       "Name": "Employee - Draft",
       "OptimizeForDevices": "Off",
-      "ParentIndex": 2,
+      "ParentIndex": 6,
       "PersistMetaDataIDKey": false,
       "Properties": [
         {
@@ -5713,7 +5713,7 @@
       "MetaDataIDKey": "",
       "Name": "galleryTemplate6_7",
       "OptimizeForDevices": "Off",
-      "ParentIndex": 1,
+      "ParentIndex": 0,
       "PersistMetaDataIDKey": false,
       "Properties": [
         {
@@ -7311,7 +7311,7 @@
       "MetaDataIDKey": "",
       "Name": "Legal Entity - Draft",
       "OptimizeForDevices": "Off",
-      "ParentIndex": 7,
+      "ParentIndex": 4,
       "PersistMetaDataIDKey": false,
       "Properties": [
         {
@@ -7873,7 +7873,7 @@
       "MetaDataIDKey": "",
       "Name": "Location- Draft",
       "OptimizeForDevices": "Off",
-      "ParentIndex": 5,
+      "ParentIndex": 3,
       "PersistMetaDataIDKey": false,
       "Properties": [
         {
@@ -9526,7 +9526,7 @@
       "MetaDataIDKey": "",
       "Name": "Report Detals -  Draft",
       "OptimizeForDevices": "Off",
-      "ParentIndex": 6,
+      "ParentIndex": 5,
       "PersistMetaDataIDKey": false,
       "Properties": [
         {
@@ -11182,7 +11182,14 @@
         "EnableChildFocus",
         "ContentLanguage",
         "parmInLeftButtonText",
-        "OnRightButtonClick",
+        {
+          "AFDDataSourceName": "",
+          "AutoRuleBindingEnabled": false,
+          "AutoRuleBindingString": "// [Ticket #10107] Rejected 보고서 라인 삭제\nUpdateContext({\n    locShowDeleteLineDialog: false,\n    locDeletingLine: true,\n    locDeleteLineError: Blank(),\n    locReportNo: varSelectedReport.'Expense report number'\n});\n\n// 1. 동시성 방어: 삭제 직전 보고서 최신 상태 재조회 (DBNull 대비 IfError + Coalesce)\nRefresh('DCSL Expense Moblie Report (mserp)');   // \uD83D\uDC48 추가\nSet(\n    varSelectedReport,\n    Coalesce(\n        IfError(LookUp('DCSL Expense Moblie Report (mserp)', 'Expense report number' = locReportNo), Blank()),\n        varSelectedReport\n    )\n);\n\n// 2. 삭제 대상 라인 최신 레코드 재조회\nUpdateContext({\n    locTargetLine: IfError(\n        LookUp(\n            'DCSL Expense Line Expense Moblie Entity (mserp)',\n            'Expense transaction number (mserp_exptransnumber)' = locDeleteTransNo\n        ),\n        Blank()\n    )\n});\n\n// 3. 검증 후 삭제\nIf(\n    // 3-1. 상태 재검증: Draft 또는 Rejected만 허용 (Submitted 등은 계속 차단)\n    !(varSelectedReport.'Document Status' = 'Document Status (mserp)'.Draft ||\n      varSelectedReport.'Document Status' = 'Document Status (mserp)'.Rejected),\n    Notify(\"This report can no longer be edited. Lines can only be deleted from a Draft or Rejected report.\", NotificationType.Warning, gblParams.notificationTime),\n\n    IsBlank(locTargetLine),\n    Notify(\"This expense line could not be found. It may have already been deleted.\", NotificationType.Warning, gblParams.notificationTime),\n\n    // 3-3. 마지막 1건 보호: Rejected에만 적용\n    varSelectedReport.'Document Status' = 'Document Status (mserp)'.Rejected &&\n    CountRows(colAttachedExpensesForReport) <= 1,\n    Notify(\"The last expense line cannot be deleted. To cancel the whole report, withdraw it and delete the report from the Draft list.\", NotificationType.Warning, gblParams.notificationTime),\n\n    IfError(\n        Remove('DCSL Expense Line Expense Moblie Entity (mserp)', locTargetLine),\n        UpdateContext({\n            locDeleteLineError: Coalesce(\n                Substitute(\n                    Match(FirstError.Details.HttpResponse, \"\"\"message\"\":\"\"([^\"\"]*)\"\"\").FullMatch,\n                    \"\"\"message\"\":\", \"\"\n                ),\n                FirstError.Message\n            )\n        })\n    );\n    If(\n        IsBlank(locDeleteLineError),\n        Notify(\"The expense line has been deleted.\", NotificationType.Success, gblParams.notificationTime),\n        Notify(Substitute(locDeleteLineError, \"\"\"\", \"\"), NotificationType.Error, gblParams.notificationTime)\n    )\n);\n\n// 4. 화면 데이터 최신화 (성공/실패와 무관하게 실행)\nRefresh('DCSL Expense Line Expense Moblie Entity (mserp)');\nRefresh('DCSL Expense Moblie Report (mserp)');\nClearCollect(\n    colAttachedExpensesForReport,\n    Filter(\n        'DCSL Expense Line Expense Moblie Entity (mserp)',\n        'Expense report number (mserp_expnumber)' = locReportNo &&\n        'Expense line type' <> 'Expense line type (mserp)'.'Itemized line'\n    )\n);\nClearCollect(colAttachedExpenses, colAttachedExpensesForReport);\nSet(\n    varSelectedReport,\n    Coalesce(\n        IfError(LookUp('DCSL Expense Moblie Report (mserp)', 'Expense report number' = locReportNo), Blank()),\n        varSelectedReport\n    )\n);\nSet(varSelectedReportStatusItem, varSelectedReport.'Document Status');\nUpdateContext({locDeletingLine: false, locDeleteTransNo: Blank(), locTargetLine: Blank()})",
+          "InvariantPropertyName": "OnRightButtonClick",
+          "IsLockable": false,
+          "NameMapSourceSchema": "?"
+        },
         "OnLeftButtonClick",
         "parmInHeaderText",
         "parmInDescriptionText",
@@ -11231,7 +11238,7 @@
       "MetaDataIDKey": "",
       "Name": "scr17_cmp_DeleteLineDialog",
       "OptimizeForDevices": "Off",
-      "ParentIndex": 0,
+      "ParentIndex": 3,
       "PersistMetaDataIDKey": false,
       "Properties": [
         {
@@ -11367,7 +11374,7 @@
         {
           "Category": "Behavior",
           "PropertyName": "OnRightButtonClick",
-          "RuleProviderType": "Unknown"
+          "RuleProviderType": "User"
         },
         {
           "Category": "Behavior",
@@ -11516,7 +11523,7 @@
       "MetaDataIDKey": "",
       "Name": "scr17_cmp02_CancelDialog_1",
       "OptimizeForDevices": "Off",
-      "ParentIndex": 3,
+      "ParentIndex": 1,
       "PersistMetaDataIDKey": false,
       "Properties": [
         {
@@ -11758,7 +11765,7 @@
       "MetaDataIDKey": "",
       "Name": "scr17_cmp02_SubmitDialog_1",
       "OptimizeForDevices": "Off",
-      "ParentIndex": 4,
+      "ParentIndex": 2,
       "PersistMetaDataIDKey": false,
       "Properties": [
         {
@@ -12317,7 +12324,7 @@
       "MetaDataIDKey": "",
       "Name": "scr17_hdr_TopHeader_1",
       "OptimizeForDevices": "Off",
-      "ParentIndex": 2,
+      "ParentIndex": 0,
       "PersistMetaDataIDKey": false,
       "Properties": [
         {
@@ -12473,7 +12480,7 @@
       "MetaDataIDKey": "",
       "Name": "scr17_ico_Back_1",
       "OptimizeForDevices": "Off",
-      "ParentIndex": 5,
+      "ParentIndex": 4,
       "PersistMetaDataIDKey": false,
       "Properties": [
         {
@@ -12679,7 +12686,7 @@
       "MetaDataIDKey": "",
       "Name": "scr17_ico_DeleteLine",
       "OptimizeForDevices": "Off",
-      "ParentIndex": 0,
+      "ParentIndex": 3,
       "PersistMetaDataIDKey": false,
       "Properties": [
         {
@@ -13571,7 +13578,7 @@
       "MetaDataIDKey": "",
       "Name": "scr17_img_Description_1",
       "OptimizeForDevices": "Off",
-      "ParentIndex": 1,
+      "ParentIndex": 2,
       "PersistMetaDataIDKey": false,
       "Properties": [
         {
@@ -14144,7 +14151,7 @@
       "MetaDataIDKey": "",
       "Name": "scr17_img_Employee",
       "OptimizeForDevices": "Off",
-      "ParentIndex": 1,
+      "ParentIndex": 2,
       "PersistMetaDataIDKey": false,
       "Properties": [
         {
@@ -17798,7 +17805,7 @@
       "MetaDataIDKey": "",
       "Name": "scr17_img_Title_1",
       "OptimizeForDevices": "Off",
-      "ParentIndex": 1,
+      "ParentIndex": 2,
       "PersistMetaDataIDKey": false,
       "Properties": [
         {
@@ -18384,7 +18391,7 @@
       "MetaDataIDKey": "",
       "Name": "scr17_img_Totals_1",
       "OptimizeForDevices": "Off",
-      "ParentIndex": 1,
+      "ParentIndex": 3,
       "PersistMetaDataIDKey": false,
       "Properties": [
         {
@@ -18675,7 +18682,7 @@
       "MetaDataIDKey": "",
       "Name": "scr17_lbl_Amount_4",
       "OptimizeForDevices": "Off",
-      "ParentIndex": 3,
+      "ParentIndex": 2,
       "PersistMetaDataIDKey": false,
       "Properties": [
         {
@@ -19446,7 +19453,7 @@
       "MetaDataIDKey": "",
       "Name": "scr17_lbl_Description_1",
       "OptimizeForDevices": "Off",
-      "ParentIndex": 2,
+      "ParentIndex": 1,
       "PersistMetaDataIDKey": false,
       "Properties": [
         {
@@ -20639,7 +20646,7 @@
       "MetaDataIDKey": "",
       "Name": "scr17_lbl_Employee",
       "OptimizeForDevices": "Off",
-      "ParentIndex": 2,
+      "ParentIndex": 1,
       "PersistMetaDataIDKey": false,
       "Properties": [
         {
@@ -21443,7 +21450,7 @@
       "MetaDataIDKey": "",
       "Name": "scr17_lbl_LineNumber_4",
       "OptimizeForDevices": "Off",
-      "ParentIndex": 2,
+      "ParentIndex": 1,
       "PersistMetaDataIDKey": false,
       "Properties": [
         {
@@ -23457,7 +23464,7 @@
       "MetaDataIDKey": "",
       "Name": "scr17_lbl_NumAttachedExp_1",
       "OptimizeForDevices": "Off",
-      "ParentIndex": 0,
+      "ParentIndex": 1,
       "PersistMetaDataIDKey": false,
       "Properties": [
         {
@@ -25439,7 +25446,7 @@
       "MetaDataIDKey": "",
       "Name": "scr17_lbl_Title_1",
       "OptimizeForDevices": "Off",
-      "ParentIndex": 2,
+      "ParentIndex": 1,
       "PersistMetaDataIDKey": false,
       "Properties": [
         {
@@ -25847,7 +25854,7 @@
       "MetaDataIDKey": "",
       "Name": "scr17_lbl_TotalAmount_1",
       "OptimizeForDevices": "Off",
-      "ParentIndex": 3,
+      "ParentIndex": 1,
       "PersistMetaDataIDKey": false,
       "Properties": [
         {
@@ -28478,7 +28485,7 @@
       "MetaDataIDKey": "",
       "Name": "scr17_ViewAttachedExpenses_1",
       "OptimizeForDevices": "Off",
-      "ParentIndex": 1,
+      "ParentIndex": 0,
       "PersistMetaDataIDKey": false,
       "Properties": [
         {
@@ -29684,7 +29691,7 @@
       "MetaDataIDKey": "",
       "Name": "Title - Draft",
       "OptimizeForDevices": "Off",
-      "ParentIndex": 1,
+      "ParentIndex": 5,
       "PersistMetaDataIDKey": false,
       "Properties": [
         {
@@ -30580,7 +30587,7 @@
       "MetaDataIDKey": "",
       "Name": "Totals Buttons - Draft",
       "OptimizeForDevices": "Off",
-      "ParentIndex": 1,
+      "ParentIndex": 6,
       "PersistMetaDataIDKey": false,
       "Properties": [
         {
@@ -32144,7 +32151,7 @@
       "MetaDataIDKey": "",
       "Name": "TravelRequisitionContainer_1",
       "OptimizeForDevices": "Off",
-      "ParentIndex": 6,
+      "ParentIndex": 7,
       "PersistMetaDataIDKey": false,
       "Properties": [
         {
