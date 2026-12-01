@@ -49,7 +49,7 @@ Screens:
           Properties:
             DropShadow: =DropShadow.None
             Fill: =RGBA(250, 249, 248, 1)
-            Height: =300
+            Height: =If(scr20_btn_Resubmit.Visible, 396, 300)
             LayoutDirection: =LayoutDirection.Vertical
             LayoutGap: =20
             RadiusBottomLeft: =0
@@ -166,6 +166,7 @@ Screens:
                 Properties:
                   AlignInContainer: =AlignInContainer.SetByContainer
                   DropShadow: =DropShadow.None
+                  Height: =If(scr20_btn_Resubmit.Visible, 321, 225)
                   LayoutMaxHeight: =
                   LayoutMaxWidth: =
                   RadiusBottomLeft: =0
@@ -206,6 +207,75 @@ Screens:
                           =Parent.Width -  Self.X*2
                         X: |
                           =40
+                        Y: |-
+                          =If(
+                              scr20_btn_Resubmit.Visible,
+                              scr20_btn_Resubmit.Y + scr20_btn_Resubmit.Height + 20,
+                              scr20_btn_WithdrawReport_1.Y + scr20_btn_WithdrawReport_1.Height + 20
+                          )
+                  - scr20_btn_Resubmit:
+                      Control: Classic/Button@2.2.0
+                      Properties:
+                        BorderColor: =ColorFade(Self.Fill, -15%)
+                        Color: =RGBA(255, 255, 255, 1)
+                        DisabledBorderColor: =RGBA(166, 166, 166, 1)
+                        DisplayMode: =If(locResubmitting, DisplayMode.Disabled, DisplayMode.Edit)
+                        Fill: =RGBA(34, 102, 227, 1)
+                        Font: =Font.'Segoe UI'
+                        Height: =76
+                        HoverBorderColor: =ColorFade(Self.BorderColor, 20%)
+                        HoverColor: =RGBA(255, 255, 255, 1)
+                        HoverFill: =ColorFade(RGBA(56, 96, 178, 1), -20%)
+                        OnSelect: |-
+                          =Set(gblNavigationDrawerVisibility, false);
+                          UpdateContext({locReportNo: varSelectedReport.'Expense report number'});
+
+                          // 1. 캐시 무효화 후 최신 상태·합계·라인 재조회
+                          Refresh('DCSL Expense Moblie Report (mserp)');
+                          Refresh('DCSL Expense Line Expense Moblie Entity (mserp)');
+                          Set(
+                              varSelectedReport,
+                              Coalesce(
+                                  IfError(LookUp('DCSL Expense Moblie Report (mserp)', 'Expense report number' = locReportNo), Blank()),
+                                  varSelectedReport
+                              )
+                          );
+                          ClearCollect(
+                              colAttachedExpensesForReport,
+                              Filter(
+                                  'DCSL Expense Line Expense Moblie Entity (mserp)',
+                                  'Expense report number (mserp_expnumber)' = locReportNo &&
+                                  'Expense line type' <> 'Expense line type (mserp)'.'Itemized line'
+                              )
+                          );
+                          ClearCollect(colAttachedExpenses, colAttachedExpensesForReport);
+
+                          // 2. 사전 검증 (Withdraw 가능 상태 + scr17 Submit의 4-1 검증과 동일)
+                          If(
+                              !(
+                                  (varSelectedReport.'Document Status' = 'Document Status (mserp)'.Rejected && varSelectedReport.'Document status' = 'Document status (mserp)'.Draft) ||
+                                  (varSelectedReport.'Document Status' = 'Document Status (mserp)'.Approved && varSelectedReport.'Document status' = 'Document status (mserp)'.Rejected)
+                              ),
+                              Notify("This report is no longer in a rejected status. Please go back to the list and refresh.", NotificationType.Warning, gblParams.notificationTime),
+
+                              IsEmpty(colAttachedExpensesForReport) || Value(Coalesce(varSelectedReport.AmountTotal, "0")) <= 0,
+                              Notify("There is no associated Expense or the total amount is W0. Please add your expense details and try again.", NotificationType.Error, gblParams.notificationTime),
+
+                              UpdateContext({locShowResubmitConfirm: true})
+                          )
+                        PressedBorderColor: =Self.Fill
+                        PressedColor: =Self.Fill
+                        PressedFill: =Self.Color
+                        RadiusBottomLeft: =8
+                        RadiusBottomRight: =8
+                        RadiusTopLeft: =8
+                        RadiusTopRight: =8
+                        Size: =19.15
+                        Text: ="Resubmit"
+                        Visible: =scr20_btn_WithdrawReport_1.Visible && varAppMode <> "CashAdvance"
+                        Width: |
+                          =Parent.Width -  Self.X*2
+                        X: =scr20_btn_Done_1.X
                         Y: =scr20_btn_WithdrawReport_1.Y + scr20_btn_WithdrawReport_1.Height + 20
                   - scr20_btn_WithdrawReport_1:
                       Control: Classic/Button@2.2.0
@@ -1425,6 +1495,7 @@ Screens:
                         Height: =75
                         LayoutAlignItems: =LayoutAlignItems.Center
                         LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =10
                         LayoutJustifyContent: =LayoutJustifyContent.SpaceBetween
                         LayoutMaxHeight: =
                         LayoutMaxWidth: =
@@ -1440,10 +1511,12 @@ Screens:
                             Control: Label@2.5.1
                             Properties:
                               BorderColor: =RGBA(0, 18, 107, 1)
+                              FillPortions: =1
                               Font: =Font.'Segoe UI'
                               Height: =32
                               LayoutMaxHeight: =
                               LayoutMaxWidth: =
+                              LayoutMinWidth: =150
                               Size: =18
                               Text: |-
                                 =If(
@@ -1455,6 +1528,47 @@ Screens:
                               Wrap: =false
                               X: =46
                               Y: '=scr20_txt_Description_1.Y + scr20_txt_Description_1.Height + 43 '
+                        - scr20_btn_AddExpenses:
+                            Control: Classic/Button@2.2.0
+                            Properties:
+                              BorderColor: =RGBA(34, 102, 227, 1)
+                              Color: =RGBA(34, 102, 227, 1)
+                              DisabledBorderColor: =RGBA(166, 166, 166, 1)
+                              Fill: ='Reports - Edit Screen'.Fill
+                              FocusedBorderThickness: =2
+                              Font: =Font.'Open Sans'
+                              Height: =45
+                              HoverBorderColor: =
+                              HoverColor: =Self.Color
+                              HoverFill: =
+                              LayoutMaxHeight: =
+                              LayoutMaxWidth: =
+                              OnSelect: |-
+                                =Set(gblNavigationDrawerVisibility, false);
+                                Navigate(
+                                    'Reports - Attach Expenses Screen',
+                                    ScreenTransition.None,
+                                    {
+                                        varCntBack_scr17: false,                         // 완료 후 View All 화면(scr19)으로 복귀
+                                        ctxSelectedWorkerID: varSelectedReport.Employee,
+                                        ctxTargetPurpose: varSelectedReport.Purpose,
+                                        ctxTargetCashAdvanceRecId: Blank()               // scr18에 남아 있을 수 있는 이전 값 초기화
+                                    }
+                                )
+                              PressedBorderColor: =Self.BorderColor
+                              PressedFill: =Self.Fill
+                              RadiusBottomLeft: =4
+                              RadiusBottomRight: =4
+                              RadiusTopLeft: =4
+                              RadiusTopRight: =4
+                              Size: =16
+                              Text: ="+ Add"
+                              Visible: |-
+                                =varSelectedReport.'Document Status' = 'Document Status (mserp)'.Rejected &&
+                                !(varAppMode in ["AirfareAllowance", "CashAdvance"])
+                              Width: =100
+                              X: =432
+                              Y: =562
                         - scr20_ViewAttachedExpenses_1:
                             Control: Classic/Button@2.2.0
                             Properties:
@@ -1932,3 +2046,99 @@ Screens:
             parmInRightButtonColor: =RGBA(195, 39, 39, 1)
             parmInRightButtonText: =GlobalLabels.Labels.'15062:LocalizedName,msdyn_DeleteLabel'
             returnFocus: ="scr20_ico_Back_1"
+      - scr20_cmp_ResubmitConfirm:
+          Control: CanvasComponent
+          ComponentName: cmp02_ConfirmationDialog
+          Properties:
+            Height: =App.Height
+            LegalEntity: ="Text"
+            OnLeftButtonClick: |-
+              =UpdateContext({locShowResubmitConfirm: false})
+            OnRightButtonClick: |-
+              =// [Ticket #10107] Rejected 보고서 재제출 (Withdraw + Submit 일괄 처리)
+              UpdateContext({
+                  locShowResubmitConfirm: false,
+                  locResubmitting: true,
+                  locResubmitStep: "start",
+                  locResubmitError: Blank()
+              });
+
+              // 1. 동시성 방어: 실행 직전 최신 상태 재확인
+              Refresh('DCSL Expense Moblie Report (mserp)');
+              UpdateContext({
+                  locFreshReport: IfError(LookUp('DCSL Expense Moblie Report (mserp)', 'Expense report number' = locReportNo), Blank())
+              });
+
+              If(
+                  IsBlank(locFreshReport) ||
+                  !(
+                      (locFreshReport.'Document Status' = 'Document Status (mserp)'.Rejected && locFreshReport.'Document status' = 'Document status (mserp)'.Draft) ||
+                      (locFreshReport.'Document Status' = 'Document Status (mserp)'.Approved && locFreshReport.'Document status' = 'Document status (mserp)'.Rejected)
+                  ),
+                  UpdateContext({locResubmitError: "This report is no longer in a rejected status. Please go back to the list and refresh."}),
+
+                  // 2. Withdraw 단계: scr20_btn_WithdrawReport_1과 동일한 전이 (→ Draft)
+                  IfError(
+                      Patch('DCSL Expense Moblie Report (mserp)', locFreshReport, {'Document Status': 'Document Status (mserp)'.Draft}),
+                      UpdateContext({locResubmitError: Coalesce(
+                          Substitute(Match(FirstError.Details.HttpResponse, """message"":""([^""]*)""").FullMatch, """message"":", ""),
+                          FirstError.Message
+                      )});
+                      Blank()
+                  );
+
+                  // 3. Submit 단계: scr17_cmp02_SubmitDialog_1과 동일한 전이 (Draft → Submitted), 잠금 충돌 대비 1회 재시도
+                  If(
+                      IsBlank(locResubmitError),
+                      UpdateContext({locResubmitStep: "withdrawn"});
+                      IfError(
+                          Patch(
+                              'DCSL Expense Moblie Report (mserp)',
+                              LookUp('DCSL Expense Moblie Report (mserp)', 'Expense report number' = locReportNo),
+                              {'Document Status': 'Document Status (mserp)'.Submitted, 'Created in Apps': 'NoYes (mserp)'.Yes}
+                          ),
+                          Refresh('DCSL Expense Moblie Report (mserp)');
+                          IfError(
+                              Patch(
+                                  'DCSL Expense Moblie Report (mserp)',
+                                  LookUp('DCSL Expense Moblie Report (mserp)', 'Expense report number' = locReportNo),
+                                  {'Document Status': 'Document Status (mserp)'.Submitted, 'Created in Apps': 'NoYes (mserp)'.Yes}
+                              ),
+                              UpdateContext({locResubmitError: Coalesce(
+                                  Substitute(Match(FirstError.Details.HttpResponse, """message"":""([^""]*)""").FullMatch, """message"":", ""),
+                                  FirstError.Message
+                              )});
+                              Blank()
+                          )
+                      )
+                  )
+              );
+
+              // 4. 결과 처리
+              Refresh('DCSL Expense Moblie Report (mserp)');
+              UpdateContext({locResubmitting: false});
+              If(
+                  IsBlank(locResubmitError),
+                  Notify(GlobalLabels.Labels.'15062:LocalizedName,msdyn_ExpenseReportSubmittedSuccessfullyLabel', NotificationType.Success, gblParams.notificationTime);
+                  Navigate('Reports - List Screen', ScreenTransition.None, {varcntSelectedStatus: 0}),
+
+                  // Draft로만 바뀌고 제출에 실패한 경우: Draft 목록으로 안내
+                  locResubmitStep = "withdrawn",
+                  Notify("The report was withdrawn but could not be resubmitted: " & Substitute(locResubmitError, """", "") & " Please open it from the Draft list and submit it again.", NotificationType.Error, gblParams.notificationTime);
+                  Navigate('Reports - List Screen', ScreenTransition.None, {varcntSelectedStatus: 1}),
+
+                  Notify(Substitute(locResubmitError, """", ""), NotificationType.Error, gblParams.notificationTime)
+              )
+            SelectedExpense: =
+            SelectedList: ="Text"
+            SelectedReceiptNumber: =
+            Visible: =locShowResubmitConfirm
+            Width: =Max(App.Width, App.MinScreenWidth)
+            controlName: ="scr20_cmp_ResubmitConfirm"
+            parmInDescriptionText: ="Original documents must be submitted within 30 days. You are responsible for all submitted documents. Do you agree?"
+            parmInHeaderText: ="Resubmit Confirmation"
+            parmInLeftButtonColor: =RGBA(145, 145, 145, 1)
+            parmInLeftButtonText: ="No"
+            parmInRightButtonColor: =RGBA(34, 102, 227, 1)
+            parmInRightButtonText: ="Yes"
+            returnFocus: ="scr20_btn_Resubmit"
