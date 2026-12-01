@@ -362,7 +362,9 @@
                 )
             TabIndex: =0
             Tooltip: =If(CountRows(colAttachedExpensesForReport) <= 1, "The last expense line cannot be deleted", "Delete line")
-            Visible: =varSelectedReport.'Document Status' = 'Document Status (mserp)'.Rejected
+            Visible: |-
+                =varSelectedReport.'Document Status' = 'Document Status (mserp)'.Draft ||
+                varSelectedReport.'Document Status' = 'Document Status (mserp)'.Rejected
             Width: =40
             X: =Parent.TemplateWidth - Self.Width - 15
             Y: =(Parent.TemplateHeight - Self.Height) / 2

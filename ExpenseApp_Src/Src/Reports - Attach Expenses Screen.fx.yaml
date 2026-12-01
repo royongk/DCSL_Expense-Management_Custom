@@ -73,6 +73,7 @@
         // 나머지 컬렉션 초기화 로직 유지
         ClearCollect(colExpensesToBeAttached, colAttachedExpenses);
         ClearCollect(colAttachedExpensesForReport, colAttachedExpenses);
+        Reset(scr18_chk_SelectAll)   // 👈 추가
 
     scr18_btn_Done As button:
         Fill: =RGBA(34, 102, 227, 1)
@@ -572,12 +573,13 @@
         FontWeight: =FontWeight.Lighter
         Height: =35
         OnCheck: |-
-            =ClearCollect(
-                colExpensesToBeAttached,
-                dsExpenses 
-            );
+            =// 기존 첨부분을 먼저 담고, 화면의 미첨부 경비 전체를 추가
+            ClearCollect(colExpensesToBeAttached, colAttachedExpenses);
+            Collect(colExpensesToBeAttached, dsExpenses)
         OnSelect: =
-        OnUncheck: =Clear(colExpensesToBeAttached);
+        OnUncheck: |-
+            =// 화면에서 선택한 것만 해제하고 기존 첨부분은 유지
+            ClearCollect(colExpensesToBeAttached, colAttachedExpenses)
         Reset: =
         Size: =21
         Text: =Concatenate("All expenses ", If(Self.Value, "selected", "unselected"))

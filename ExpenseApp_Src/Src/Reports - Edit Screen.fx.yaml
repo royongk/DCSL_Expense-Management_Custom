@@ -2183,8 +2183,13 @@
                 FillPortions: =0
                 Height: |-
                     =If(
-                        CountRows(colAttachedExpenses) > 0,
+                        // 두 버튼이 모두 숨겨진 경우(Airfare 모드 + 라인 있음)만 영역 제거
+                        !scr17_btn_AttachExpenses_1.Visible && !scr17_btn_CreateExpenses_1.Visible,
                         0,
+                        // 라인이 있으면 버튼 한 줄만 들어가는 높이로 축소
+                        CountRows(colAttachedExpenses) > 0,
+                        100,
+                        // 라인이 없을 때는 기존과 동일
                         200
                     )
                 LayoutGridColumnMinWidth: =0
@@ -2629,15 +2634,18 @@
                     Text: |-
                         =GlobalLabels.Labels.'15062:LocalizedName,msdyn_AttachExpensesLabel'
                     Visible: |-
-                        =If(
+                        =varAppMode <> "AirfareAllowance"
+                        /*
+                        If(
                             CountRows(colAttachedExpenses) > 0 || varAppMode = "AirfareAllowance",
                             false,
                             true
                         )
+                        */
                     Width: =280
                     X: |
                         =(Parent.Width - Self.Width)/2
-                    Y: =40
+                    Y: =If(CountRows(colAttachedExpenses) > 0, 20, 40)
                     ZIndex: =3
 
                 scr17_img_Plus_1 As image:
@@ -2957,7 +2965,6 @@
 
                 scr17_ico_DeleteLine As icon:
                     AccessibleLabel: ="Delete expense line"
-                    BorderColor: =RGBA(0, 18, 107, 1)
                     Color: |-
                         =If(
                             varSelectedReport.'Document Status' = 'Document Status (mserp)'.Rejected &&
@@ -2965,8 +2972,6 @@
                             RGBA(186, 186, 186, 1),
                             RGBA(195, 39, 39, 1)
                         )
-                    DisabledBorderColor: =RGBA(166, 166, 166, 1)
-                    DisabledColor: =RGBA(244, 244, 244, 1)
                     DisplayMode: =If(locDeletingLine, DisplayMode.Disabled, DisplayMode.Edit)
                     Height: =40
                     HoverColor: =ColorFade(Self.Color, -20%)
@@ -2988,7 +2993,13 @@
                             })
                         )
                     TabIndex: =0
-                    Tooltip: =If(CountRows(colAttachedExpensesForReport) <= 1, "The last expense line cannot be deleted", "Delete line")
+                    Tooltip: |-
+                        =If(
+                            varSelectedReport.'Document Status' = 'Document Status (mserp)'.Rejected &&
+                            CountRows(colAttachedExpensesForReport) <= 1,
+                            "The last expense line cannot be deleted",
+                            "Delete line"
+                        )
                     Visible: =varSelectedReport.'Document Status' = 'Document Status (mserp)'.Draft && !varIsCreateReport
                     Width: =40
                     X: =Parent.TemplateWidth - Self.Width - 15
@@ -3220,4 +3231,108 @@
         Visible: =ctVarSubmitConfirm
         Y: =0
         ZIndex: =6
+
+    scr17_cmp_DeleteLineDialog As cmp02_ConfirmationDialog:
+        ContentLanguage: =""
+        controlName: ="scr17_cmp_DeleteLineDialog"
+        EnableChildFocus: =true
+        OnLeftButtonClick: |-
+            =UpdateContext({locShowDeleteLineDialog: false, locDeleteTransNo: Blank()})
+        OnRightButtonClick: |-
+            =// [Ticket #10107] Rejected 보고서 라인 삭제
+            UpdateContext({
+                locShowDeleteLineDialog: false,
+                locDeletingLine: true,
+                locDeleteLineError: Blank(),
+                locReportNo: varSelectedReport.'Expense report number'
+            });
+            
+            // 1. 동시성 방어: 삭제 직전 보고서 최신 상태 재조회 (DBNull 대비 IfError + Coalesce)
+            Refresh('DCSL Expense Moblie Report (mserp)');   // 👈 추가
+            Set(
+                varSelectedReport,
+                Coalesce(
+                    IfError(LookUp('DCSL Expense Moblie Report (mserp)', 'Expense report number' = locReportNo), Blank()),
+                    varSelectedReport
+                )
+            );
+            
+            // 2. 삭제 대상 라인 최신 레코드 재조회
+            UpdateContext({
+                locTargetLine: IfError(
+                    LookUp(
+                        'DCSL Expense Line Expense Moblie Entity (mserp)',
+                        'Expense transaction number (mserp_exptransnumber)' = locDeleteTransNo
+                    ),
+                    Blank()
+                )
+            });
+            
+            // 3. 검증 후 삭제
+            If(
+                // 3-1. 상태 재검증: Draft 또는 Rejected만 허용 (Submitted 등은 계속 차단)
+                !(varSelectedReport.'Document Status' = 'Document Status (mserp)'.Draft ||
+                  varSelectedReport.'Document Status' = 'Document Status (mserp)'.Rejected),
+                Notify("This report can no longer be edited. Lines can only be deleted from a Draft or Rejected report.", NotificationType.Warning, gblParams.notificationTime),
+            
+                IsBlank(locTargetLine),
+                Notify("This expense line could not be found. It may have already been deleted.", NotificationType.Warning, gblParams.notificationTime),
+            
+                // 3-3. 마지막 1건 보호: Rejected에만 적용
+                varSelectedReport.'Document Status' = 'Document Status (mserp)'.Rejected &&
+                CountRows(colAttachedExpensesForReport) <= 1,
+                Notify("The last expense line cannot be deleted. To cancel the whole report, withdraw it and delete the report from the Draft list.", NotificationType.Warning, gblParams.notificationTime),
+            
+                IfError(
+                    Remove('DCSL Expense Line Expense Moblie Entity (mserp)', locTargetLine),
+                    UpdateContext({
+                        locDeleteLineError: Coalesce(
+                            Substitute(
+                                Match(FirstError.Details.HttpResponse, """message"":""([^""]*)""").FullMatch,
+                                """message"":", ""
+                            ),
+                            FirstError.Message
+                        )
+                    })
+                );
+                If(
+                    IsBlank(locDeleteLineError),
+                    Notify("The expense line has been deleted.", NotificationType.Success, gblParams.notificationTime),
+                    Notify(Substitute(locDeleteLineError, """", ""), NotificationType.Error, gblParams.notificationTime)
+                )
+            );
+            
+            // 4. 화면 데이터 최신화 (성공/실패와 무관하게 실행)
+            Refresh('DCSL Expense Line Expense Moblie Entity (mserp)');
+            Refresh('DCSL Expense Moblie Report (mserp)');
+            ClearCollect(
+                colAttachedExpensesForReport,
+                Filter(
+                    'DCSL Expense Line Expense Moblie Entity (mserp)',
+                    'Expense report number (mserp_expnumber)' = locReportNo &&
+                    'Expense line type' <> 'Expense line type (mserp)'.'Itemized line'
+                )
+            );
+            ClearCollect(colAttachedExpenses, colAttachedExpensesForReport);
+            Set(
+                varSelectedReport,
+                Coalesce(
+                    IfError(LookUp('DCSL Expense Moblie Report (mserp)', 'Expense report number' = locReportNo), Blank()),
+                    varSelectedReport
+                )
+            );
+            Set(varSelectedReportStatusItem, varSelectedReport.'Document Status');
+            UpdateContext({locDeletingLine: false, locDeleteTransNo: Blank(), locTargetLine: Blank()})
+        parmInDescriptionText: ="Line (" & locDeleteLineInfo & ") will be permanently deleted from D365. This cannot be undone."
+        parmInHeaderText: ="Delete expense line?"
+        parmInLeftButtonColor: =RGBA(34, 102, 227, 1)
+        parmInLeftButtonText: |-
+            =GlobalLabels.Labels.'15062:LocalizedName,msdyn_CancelLabel'
+        parmInRightButtonColor: =RGBA(195, 39, 39, 1)
+        parmInRightButtonText: |-
+            =GlobalLabels.Labels.'15062:LocalizedName,msdyn_DeleteLabel'
+        returnFocus: ="scr17_ico_Back_1"
+        Visible: =locShowDeleteLineDialog
+        Y: =0
+        ZIndex: =7
 
